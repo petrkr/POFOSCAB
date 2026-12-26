@@ -4,12 +4,12 @@ BUILD_DIR := build
 PFTD_SRC := src/pftd/PFTD.asm
 PFTD_BIN := $(BUILD_DIR)/PFTD.COM
 
-POFO_LIB_SRC := src/pofo/pofo_box.c src/pofo/pofo_dialog.c src/pofo/pofo_edit.c src/pofo/pofo_menu.c src/pofo/pofo_screen.c
+POFO_LIB_SRC := src/pofo/pofo_dialog.c src/pofo/pofo_edit.c src/pofo/pofo_menu.c
 
 # start.c must stay first: it is the .COM entry point (see the file).
 PFTC_SRC := src/pftc/start.c src/pftc/pftc.c
 PFTC_SUPPORT_SRC := $(POFO_LIB_SRC) src/pofo/smartcable.c src/pftc/pftc_proto.c src/pftc/gui_core.c src/pftc/valid.c src/pftc/gui.c src/pftc/gui_iface.c src/pftc/gui_ip.c
-PFTC_HEADERS := src/pofo/pofo.h src/pofo/smartcable.h src/pftc/pftc_proto.h src/pftc/gui_core.h src/pftc/gui.h src/pftc/valid.h src/pftc/gui_shared.h src/pftc/version.h src/pftc/build_id.h
+PFTC_HEADERS := src/pofo/smartcable.h src/pftc/pftc_proto.h src/pftc/gui_core.h src/pftc/gui.h src/pftc/valid.h src/pftc/gui_shared.h src/pftc/version.h src/pftc/build_id.h
 PFTC_BIN := $(BUILD_DIR)/PFTC.COM
 
 NASM ?= nasm
@@ -21,7 +21,7 @@ POFOLIB ?= ../POFOLIB
 # pofo.mk's rules come first; keep `all` the default goal.
 .DEFAULT_GOAL := all
 # POFOLIB modules PFTC links; the others still come from src/pofo/.
-PFTC_POFO_MODULES := tiny
+PFTC_POFO_MODULES := tiny screen box
 $(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,-Md -O -C-c -C-f,$(PFTC_POFO_MODULES)))
 PFTC_LIBS := $(if $(PFTC_POFO_MODULES),$(LIBPOFO))
 
@@ -30,7 +30,7 @@ BCC_INCLUDES := -Isrc/pofo -Isrc/pftc -I$(POFO_INC)
 # saves registers, -C-f = first argument passed in AX. bcc only hands
 # these to the code generator, not to its separate preprocessor pass,
 # so the matching macros are defined here by hand - the hand-written
-# asm in valid.c/pofo_screen.c picks up its arguments by
+# asm in valid.c picks up its arguments by
 # them. libdos.a is built for the plain stack convention, which is why
 # PFTC links nothing from it that takes arguments (see POFOLIB tiny.h).
 BCC_CODEGEN := -C-c -C-f -D__CALLER_SAVES__=1 -D__FIRST_ARG_IN_AX__=1

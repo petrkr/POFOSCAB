@@ -1,4 +1,6 @@
-#include "pofo.h"
+#include "pofo_screen.h"
+#include "pofo_dialog.h"
+#include "pofo_menu.h"
 #include "tiny.h"
 #include "smartcable.h"
 #include "pftc_proto.h"
@@ -43,7 +45,7 @@ char *text;
     unsigned int length;
 
     pofo_screen_restore(STATUS_TOP_LEFT, STATUS_BOTTOM_RIGHT, status_screen_buffer);
-    gotoxy(2, 7);
+    pofo_gotoxy(2, 7);
     length = tiny_str_len(text);
     if (length > 34)
         length = 34;

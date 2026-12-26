@@ -1,4 +1,5 @@
-#include "pofo.h"
+#include "pofo_screen.h"
+#include "pofo_box.h"
 #include "tiny.h"
 #include "gui_core.h"
 #include "gui.h"
@@ -21,7 +22,7 @@ int main()
     pofo_draw_box(POFO_COORD(0, 0), POFO_COORD(7, 39));
     status_init();
 
-    gotoxy(2, 0);
+    pofo_gotoxy(2, 0);
     tiny_fmt(title, "PFTC v%u.%u.%u (%x%x%x%x)", PFTC_VERSION_MAJOR,
         PFTC_VERSION_MINOR, PFTC_VERSION_PATCH,
         (unsigned int)(PFTC_BUILD_ID >> 24),

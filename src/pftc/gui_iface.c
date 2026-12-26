@@ -1,4 +1,4 @@
-#include "pofo.h"
+#include "pofo_screen.h"
 #include "tiny.h"
 #include "pftc_proto.h"
 #include "gui_core.h"

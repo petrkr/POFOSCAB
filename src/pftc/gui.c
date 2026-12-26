@@ -1,5 +1,7 @@
 #include <conio.h>
-#include "pofo.h"
+#include "pofo_screen.h"
+#include "pofo_dialog.h"
+#include "pofo_edit.h"
 #include "tiny.h"
 #include "smartcable.h"
 #include "pftc_proto.h"
@@ -104,7 +106,7 @@ static int do_fetch_dashboard()
         len = p[3];
         if (p + 4 + len > end)
             break;
-        gotoxy(p[2], p[1]);
+        pofo_gotoxy(p[2], p[1]);
         tiny_con_write(p + 4, len);
         p += 4 + len;
     }
