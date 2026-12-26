@@ -1,114 +1,22 @@
-"""PFTD integration tests via smartcable bridge.
+"""PFTD protocol tests through the bridge's /sendRaw, /uploadFile and
+/downloadFile (the ``pftd`` fixture uploads and starts PFTD first)."""
 
-Tests run against the /sendRaw API. The bridge (and whatever it's talking
-to - MAME or real Portfolio hardware) must already be running; pytest
-never starts or builds anything, it only points at POFOSCAB_BRIDGE_URL.
-
-Usage:
-  pytest tests/test_pftd.py -v
-
-  # Point at a different bridge
-  POFOSCAB_BRIDGE_URL=http://10.220.179.55:9000 pytest tests/test_pftd.py -v
-"""
-
-import json
 import os
-import re
-import uuid
 import warnings
-import urllib.request
-import urllib.parse
-import urllib.error
+
 import pytest
-from conftest import config, wait_for_http
 
+from pftdclient import (
+    download_file, download_file_status, expected_build_id, expected_version,
+    get_status, pack_date, pack_time, req, req_bin, send_raw, unique_path,
+    upload_file,
+)
 
-def _multipart_body(filename: str, data: bytes) -> tuple[bytes, str]:
-    """Build a single-file multipart/form-data body for /uploadFile,
-    matching what the ESP32 client firmware's <input type=file> POST sends.
-    """
-    boundary = uuid.uuid4().hex
-    body = (
-        f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-        f"Content-Type: application/octet-stream\r\n\r\n"
-    ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    return body, boundary
-
-
-# ============================================================================
-# Helper functions
-# ============================================================================
-
-def send_raw(base_url: str, hexdata: str) -> str:
-    """Send raw hex data to /sendRaw endpoint."""
-    data = urllib.parse.urlencode({"data": hexdata}).encode()
-    req = urllib.request.Request(f"{base_url}/sendRaw", data=data, method="POST")
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        body = resp.read().decode().strip()
-    try:
-        parsed = json.loads(body)
-    except json.JSONDecodeError:
-        return body
-    if isinstance(parsed, dict) and "response" in parsed:
-        return parsed["response"]
-    return body
-
-
-def expected_pftd_version() -> tuple[int, int, int]:
-    """Read the version expected by this checkout's PFTD source."""
-    path = os.path.join(config.PROJECT_ROOT, "src", "pftd", "version.inc")
-    with open(path) as f:
-        text = f.read()
-    values = []
-    for name in ("VERSION_MAJOR", "VERSION_MINOR", "VERSION_PATCH"):
-        match = re.search(rf"^{name}\s+equ\s+(\d+)\s*$", text, re.MULTILINE)
-        assert match, f"Couldn't read {name} from {path}"
-        values.append(int(match.group(1)))
-    return tuple(values)
-
-
-def expected_pftd_build_id() -> int:
-    """Read the build ID expected by this checkout's PFTD source."""
-    path = os.path.join(config.PROJECT_ROOT, "src", "pftd", "build_id.inc")
-    with open(path) as f:
-        text = f.read()
-    match = re.search(r"^BUILD_ID\s+equ\s+0x([0-9A-Fa-f]+)\s*$", text, re.MULTILINE)
-    assert match, f"Couldn't read BUILD_ID from {path}"
-    return int(match.group(1), 16)
-
-
-def get_status(base_url: str) -> dict:
-    """Fetch /status endpoint."""
-    with urllib.request.urlopen(f"{base_url}/status", timeout=10) as resp:
-        return json.loads(resp.read().decode())
-
-
-def path_bytes(p: str) -> bytes:
-    """Encode path as null-terminated ASCII."""
-    return p.encode("ascii") + b"\x00"
-
-
-def req(cmd: int, *paths: str) -> str:
-    """Build wire protocol request."""
-    payload = bytes([cmd, 0x00, 0x70])
-    for p in paths:
-        payload += path_bytes(p)
-    return payload.hex()
-
-
-def req_bin(cmd: int, payload: bytes) -> str:
-    """Build wire protocol request with binary payload."""
-    return (bytes([cmd, 0x00, 0x70]) + payload).hex()
-
-
-def unique_path(drive: str, suffix: str = "") -> str:
-    """Return a unique FAT 8.3 test path."""
-    return f"{drive}:\\T{uuid.uuid4().hex[:7]}{suffix}"
+pytestmark = [pytest.mark.pofo_exp("smartcable"), pytest.mark.usefixtures("pftd")]
 
 
 def remove_path(base_url: str, path: str, command: int) -> None:
-    """Best-effort cleanup for an artifact created by the current test."""
+    """Best-effort cleanup of an artifact created by the current test."""
     if os.getenv("SKIP_CLEANUP") == "1":
         return
     try:
@@ -117,141 +25,9 @@ def remove_path(base_url: str, path: str, command: int) -> None:
         pass
 
 
-def upload_file(base_url: str, path: str, data: bytes) -> bool:
-    """Upload file via /uploadFile endpoint. `path` is the full destination
-    path on the Portfolio (e.g. "C:\\T1234567") - split into destDir +
-    filename to match the ESP32 client firmware's /uploadFile API.
-    """
-    dest_dir, _, filename = path.rpartition("\\")
-    body, boundary = _multipart_body(filename, data)
-    url = f"{base_url}/uploadFile?toAtari=1{urllib.parse.urlencode({'&destDir': dest_dir + '\\'})}"
-    req_obj = urllib.request.Request(url, data=body, method="POST")
-    req_obj.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
-    with urllib.request.urlopen(req_obj, timeout=30) as resp:
-        return json.loads(resp.read().decode())["ok"]
-
-
-def download_file(base_url: str, path: str) -> bytes | None:
-    """Download file via /downloadFile endpoint.
-
-    Success is raw file bytes (application/octet-stream, HTTP 200);
-    failure is a 4xx/5xx status with a {"ok":false,"message":...} JSON
-    body, which urlopen surfaces as HTTPError.
-    """
-    body = urllib.parse.urlencode({"path": path}).encode()
-    req_obj = urllib.request.Request(f"{base_url}/downloadFile", data=body, method="POST")
-    try:
-        with urllib.request.urlopen(req_obj, timeout=30) as resp:
-            return resp.read()
-    except urllib.error.HTTPError:
-        return None
-
-
-def download_file_status(base_url: str, path: str) -> int:
-    """Like download_file(), but returns the HTTP status code instead of
-    the body - success is 200, "path not found" is 404 (PofoResult::
-    REMOTE_ERROR - the Portfolio answered, just not with the file), other
-    failures (bad args, link down, transfer already running) are their
-    own 4xx/5xx.
-    """
-    body = urllib.parse.urlencode({"path": path}).encode()
-    req_obj = urllib.request.Request(f"{base_url}/downloadFile", data=body, method="POST")
-    try:
-        with urllib.request.urlopen(req_obj, timeout=30) as resp:
-            return resp.status
-    except urllib.error.HTTPError as e:
-        return e.code
-
-
-def pack_date(year: int, month: int, day: int) -> int:
-    """Pack date into DOS format."""
-    return ((year - 1980) << 9) | (month << 5) | day
-
-
-def pack_time(hour: int, minute: int, second: int) -> int:
-    """Pack time into DOS format."""
-    return (hour << 11) | (minute << 5) | (second // 2)
-
-
-# ============================================================================
-# Test fixtures
-# ============================================================================
-
-@pytest.fixture(scope="module", autouse=True)
-def setup_tests(cfg, request):
-    """Ensure the bridge is reachable and the Portfolio link is up, and -
-    if POFOSCAB_MAME_FIFO/POFOSCAB_MAME_OUT_FIFO are set - bring MAME up
-    to the state the SKIP_* env vars describe (see mame_setup).
-
-    Only waits for the Portfolio link itself (/status "connected") - does
-    NOT gate on PFTD being present, so test_status (the one test that
-    only checks the raw link) can still run and report a clear result
-    when PFTD isn't up. PFTD-dependent tests are gated separately by the
-    require_pftd fixture below.
-    """
-    if cfg.MAME_DIR and os.path.exists(cfg.MAME_FIFO) and os.path.exists(cfg.MAME_OUT_FIFO):
-        request.getfixturevalue("mame_setup")
-
-    if not wait_for_http(cfg.BRIDGE_URL, timeout=10):
-        pytest.fail(
-            f"Bridge not available at {cfg.BRIDGE_URL}. "
-            f"Start the bridge (and MAME/hardware) before running pytest."
-        )
-
-    import time
-    start = time.time()
-    while time.time() - start < 15:
-        try:
-            with urllib.request.urlopen(f"{cfg.BRIDGE_URL}/status", timeout=2) as resp:
-                st = json.loads(resp.read().decode())
-            if st.get("connected"):
-                return  # Ready!
-        except Exception:
-            pass
-        time.sleep(0.5)
-
-    pytest.fail(
-        f"Portfolio not connected after 15s at {cfg.BRIDGE_URL}. "
-        f"Check that MAME/hardware and the fileserver are running."
-    )
-
-
-@pytest.fixture(autouse=True)
-def require_pftd(request, setup_tests, cfg):
-    """Skip PFTD-dependent tests up front when PFTD isn't answering,
-    instead of letting each one run into its own multi-second
-    send_block/receive_block timeout against the plain ROM fileserver.
-
-    test_status is exempt (it only checks the raw Portfolio link, not
-    PFTD) via the no_pftd_required marker.
-    """
-    if request.node.get_closest_marker("no_pftd_required"):
-        return
-    if os.getenv("SKIP_PFTD_CHECK") == "1":
-        return
-    try:
-        with urllib.request.urlopen(f"{cfg.BRIDGE_URL}/status", timeout=2) as resp:
-            st = json.loads(resp.read().decode())
-    except Exception as exc:
-        pytest.fail(f"Could not reach {cfg.BRIDGE_URL}/status: {exc}")
-    if not st.get("pftd"):
-        pytest.skip("PFTD not detected on the Portfolio - skipping PFTD-dependent test")
-
-
-@pytest.fixture(scope="module")
-def base_url(cfg):
-    """Provide bridge URL for tests."""
-    return cfg.BRIDGE_URL
-
-
-# ============================================================================
-# Tests
-# ============================================================================
-
 class TestBasic:
     """Basic command tests."""
 
-    @pytest.mark.no_pftd_required
     def test_status(self, base_url):
         """Check /status endpoint."""
         st = get_status(base_url)
@@ -264,17 +40,17 @@ class TestBasic:
         response = bytes.fromhex(r)
         assert len(response) == 12, f"Expected 12-byte HELLO response, got {len(response)}"
         deployed_build_id = int.from_bytes(response[4:8], "little")
-        expected_build_id = expected_pftd_build_id()
-        if deployed_build_id != expected_build_id:
+        expected_id = expected_build_id()
+        if deployed_build_id != expected_id:
             warnings.warn(
                 f"PFTD HELLO reports buildId {deployed_build_id:08x}, "
-                f"but this checkout expects {expected_build_id:08x}; "
+                f"but this checkout expects {expected_id:08x}; "
                 f"the resident PFTD may be stale",
                 pytest.PytestWarning,
                 stacklevel=2,
             )
         deployed = tuple(response[8:11])
-        expected = expected_pftd_version()
+        expected = expected_version()
         if deployed != expected:
             warnings.warn(
                 f"PFTD HELLO reports v{deployed[0]}.{deployed[1]}.{deployed[2]}, "
@@ -389,33 +165,15 @@ class TestFileTransfer:
             remove_path(base_url, dst, 0x89)
 
     def test_copy_cross_drive(self, base_url):
-        """COPY (0x8C) - cross-drive copy.
-
-        A: is the ccma memory card - on a clean MAME environment (no
-        pre-formatted card image), writing to it fails for reasons that
-        have nothing to do with COPY itself: errcode 1 (not
-        found/unformatted card), 3 (disk full) or 4 (access denied,
-        covers write-protected media) - see PROTOCOL.md's status/errcode
-        table. These warn instead of failing the test; any other
-        outcome (including success) is checked normally.
-        """
+        """COPY (0x8C) - C: to the (formatted) A: card."""
         test_content = b"PYTEST CROSS-DRIVE\r\n"
         src = unique_path("C", ".TXT")
         dst = unique_path("A", ".TXT")
         try:
-            ok = upload_file(base_url, src, test_content)
-            assert ok, "Upload source failed"
-
+            assert upload_file(base_url, src, test_content), "Upload source failed"
             r = send_raw(base_url, req(0x8C, src, dst))
-            if r[:2].lower() == "10" and r[2:4].lower() in ("01", "03", "04"):
-                warnings.warn(
-                    f"COPY cross-drive to A: failed with errcode "
-                    f"{r[2:4]} - likely an unformatted/full/read-only "
-                    f"card on this environment, not a code regression: {r}",
-                    stacklevel=2,
-                )
-                return
             assert r[:2].lower() == "20", f"COPY cross-drive failed: {r}"
+            assert download_file(base_url, dst) == test_content
         finally:
             remove_path(base_url, src, 0x89)
             remove_path(base_url, dst, 0x89)

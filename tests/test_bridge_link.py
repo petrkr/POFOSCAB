@@ -6,7 +6,7 @@ listener as a stand-in for MAME's pofo_smartcable socket, so the
 answering) cases can be exercised deterministically and fast, without
 booting an emulator.
 
-Run: pytest tests/test_bridge_link.py -v
+Run: pytest test_bridge_link.py -v
 """
 
 import os
