@@ -12,12 +12,19 @@ NetifSlot/WifiScanResult are written MicroPython-portable (no
 dataclasses, no typing imports used at runtime, only stdlib
 struct/bytes operations) since the same classes are meant to run on
 the ESP side, not just in this test mock.
+
+Run manually (MAME with ``-exp smartcable`` listening on 9997)::
+
+    .venv/bin/python tests/pftc/mock_pftc.py [--host H] [--port P] [--trace]
+
+One stdout line per request; stops cleanly on SIGTERM/Ctrl-C.
 """
 
 import argparse
+import signal
 import struct
 
-from smartcable_server import SmartCable, receive_atari_block
+from pofotest import smartcable
 
 PFTC_HELLO = 0x01
 PFTC_GET_NETIFS = 0x02
@@ -364,27 +371,6 @@ def build_dashboard_response(mode: int) -> bytes:
     return body
 
 
-def send_block_after_sync(link: SmartCable, payload: bytes) -> bool:
-    """Send a block after the Atari's Z sync was already received.
-
-    Same two-step split as mame_bridge_v3.py's run_server: the Z byte
-    that the Portfolio's AL=1 handler emits is read as its own explicit
-    step (see main()'s loop below), and this function only builds and
-    sends the frame - it does not wait for Z itself. This whole
-    exchange is PUSH throughout (WW.asm's AL=0 transmit followed by
-    AL=1 receive), never PULL - see wiretest.md.
-    """
-    length = len(payload)
-    len_l = length & 0xFF
-    len_h = length >> 8
-    checksum = (-(len_l + len_h + sum(payload))) & 0xFF
-    frame = bytes((0xA5, len_l, len_h)) + payload + bytes((checksum,))
-    for value in frame:
-        if not link.send_byte(value):
-            return False
-    return link.receive_byte() == checksum
-
-
 def handle_packet(payload: bytes) -> bytes:
     if payload == bytes((PFTC_HELLO,)):
         print("PFTC HELLO", flush=True)
@@ -424,32 +410,32 @@ def main():
     parser.add_argument("--trace", action="store_true")
     args = parser.parse_args()
 
-    link = SmartCable(args.host, args.port, args.trace)
+    link = smartcable.connect(args.host, args.port)
     print(f"connected to {args.host}:{args.port}", flush=True)
+
+    def stop(signum, frame):
+        link.stop.set()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     try:
         link.watch_port_c()
         print("waiting for PFTC packets", flush=True)
-        while True:
-            link.wait_port_c_event()
-            payload = receive_atari_block(link, args.max_len)
+        while not link.stop.is_set():
+            payload = link.recv_block(timeout=30.0, max_len=args.max_len)
             if payload is None:
-                print("Port C event did not start a block; waiting", flush=True)
                 continue
+            if args.trace:
+                print(f"request {payload.hex()}", flush=True)
             response = handle_packet(payload)
-            # WIRETEST/PFTC follows a successful AL=0 with AL=1. Its
-            # AL=1 handler emits the repeated Z sync; consume it before
-            # sending the response block - see mame_bridge_v3.py's
-            # run_server for the identical two-step pattern.
-            sync = link.receive_byte()
-            if sync == ord("Z"):
-                if send_block_after_sync(link, response):
-                    print(f"sent response {response.hex()}", flush=True)
-                else:
-                    print("response send failed", flush=True)
-            else:
-                print(f"did not receive response Z sync (got {sync!r})", flush=True)
+            # send_block waits for the Portfolio's repeated 'Z' sync
+            if link.send_block(response):
+                print(f"sent response {response.hex()}", flush=True)
+            elif not link.stop.is_set():
+                print("response send failed", flush=True)
     finally:
         link.close()
+        print("stopped", flush=True)
 
 
 if __name__ == "__main__":

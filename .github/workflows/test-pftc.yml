@@ -1,0 +1,151 @@
+name: Test PFTC (MAME)
+
+on:
+  push:
+    branches: [citest, master]
+    tags: ['pftc-v*.*.*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: write
+      contents: read
+    steps:
+      - name: Checkout POFOSCAB
+        uses: actions/checkout@v4
+
+      - name: Verify PFTC tag version
+        if: github.ref_type == 'tag'
+        run: |
+          if [[ "${GITHUB_REF_NAME}" =~ ^pftc-v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            TAG_VERSION="${BASH_REMATCH[1]}"
+          else
+            echo "::error::Tag must start with pftc-vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          SOURCE_VERSION=$(awk '
+            $2 == "PFTC_VERSION_MAJOR" { major = $3 }
+            $2 == "PFTC_VERSION_MINOR" { minor = $3 }
+            $2 == "PFTC_VERSION_PATCH" { patch = $3 }
+            END {
+              if (major == "" || minor == "" || patch == "")
+                exit 1
+              print major "." minor "." patch
+            }
+          ' src/pftc/version.h)
+          if [[ "${TAG_VERSION}" != "${SOURCE_VERSION}" ]]; then
+            echo "::error::Tag version ${TAG_VERSION} differs from PFTC version ${SOURCE_VERSION}"
+            exit 1
+          fi
+
+      - name: Checkout MAME fork
+        uses: actions/checkout@v4
+        with:
+          repository: petrkr/mame-pofo
+          ref: pofosmartcable
+          path: mame
+
+      - name: Get MAME fork SHA
+        id: mame-sha
+        working-directory: mame
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pofo binary from cache
+        id: cache-pofo
+        uses: actions/cache/restore@v4
+        with:
+          path: mame/pofo
+          key: mame-pofo-bin-${{ steps.mame-sha.outputs.sha }}
+
+      - name: Fail if MAME binary isn't cached
+        if: steps.cache-pofo.outputs.cache-hit != 'true'
+        run: |
+          echo "::error::No cached MAME binary for MAME fork SHA ${{ steps.mame-sha.outputs.sha }}. Run the 'Build MAME (pofo)' workflow for this MAME fork commit first."
+          exit 1
+
+      - name: Install runtime deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libsdl2-ttf-2.0-0 libfontconfig1 libpulse0 libqt6core6 libqt6gui6 libqt6widgets6 libqt6dbus6 bcc mtools
+
+      - name: Download pofo ROM set
+        working-directory: mame
+        run: |
+          mkdir -p roms/pofo
+          wget -4 -q "https://mdk.cab/download/standalone/pofo.7z" -O /tmp/pofo.7z
+          7z x -y -oroms/pofo /tmp/pofo.7z
+
+      - name: Generate PFTC build ID
+        working-directory: src/pftc
+        run: |
+          HASH=$(git rev-parse --short=8 HEAD)
+          cat > build_id.h <<EOF
+          #ifndef PFTC_BUILD_ID_H
+          #define PFTC_BUILD_ID_H
+          #define PFTC_BUILD_ID 0x${HASH}UL
+          #endif
+          EOF
+
+      - name: Checkout POFOTEST
+        uses: actions/checkout@v4
+        with:
+          repository: petrkr/POFOTEST
+          ref: master
+          path: POFOTEST
+
+      - name: Checkout POFOLIB
+        uses: actions/checkout@v4
+        with:
+          repository: petrkr/POFOLIB
+          ref: master
+          path: POFOLIB
+
+      - name: Build PFTC.COM and test card
+        run: make POFOLIB=POFOLIB POFOTEST=POFOTEST pftc pftc-card
+
+      - name: Install pytest + pofotest (venv)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install pytest pytest-html -e POFOTEST
+
+      - name: Run pytest (pofotest starts MAME headless + bridge)
+        env:
+          MAME: ${{ github.workspace }}/mame/pofo
+          MAME_ROMPATH: ${{ github.workspace }}/mame/roms
+          SDL_VIDEODRIVER: dummy
+        run: |
+          cd tests/pftc
+          ../.venv/bin/python -m pytest -v --junitxml=junit.xml \
+            --html=test-report.html --self-contained-html
+
+      - name: Upload MAME artifacts (run dirs, logs, screenshots, VRAM)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pftc-mame-test-artifacts
+          path: tests/pftc/build/run
+          if-no-files-found: ignore
+
+      - name: Publish test results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: always()
+        with:
+          files: tests/pftc/junit.xml
+
+      - name: Upload pytest HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pftc-test-report
+          path: tests/pftc/test-report.html
+          if-no-files-found: ignore
+
+      - name: Upload PFTC.COM artifact
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pftc-COM
+          path: build/PFTC.COM
