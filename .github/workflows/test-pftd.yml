@@ -114,7 +114,7 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           cd tests/pftd
-          ../.venv/bin/python -m pytest -v --junitxml=junit.xml \
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest -v --junitxml=junit.xml \
             --html=test-report.html --self-contained-html
 
       - name: Upload MAME artifacts (run dirs, logs, screenshots, VRAM)
