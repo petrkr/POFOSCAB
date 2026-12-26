@@ -69,7 +69,7 @@ jobs:
       - name: Install runtime deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-2.0-0 libsdl2-ttf-2.0-0 libfontconfig1 libpulse0 libqt6core6 libqt6gui6 libqt6widgets6 libqt6dbus6 nasm
+          sudo apt-get install -y libsdl2-2.0-0 libsdl2-ttf-2.0-0 libfontconfig1 libpulse0 libqt6core6 libqt6gui6 libqt6widgets6 libqt6dbus6 nasm mtools
 
       - name: Download pofo ROM set
         working-directory: mame
@@ -95,46 +95,34 @@ jobs:
       - name: Build PFTD.COM
         run: make pftd
 
-      - name: Install pytest
-        run: |
-          sudo apt-get install -y python3-pytest
-          pip install --break-system-packages pytest-html
+      - name: Checkout POFOTEST
+        uses: actions/checkout@v4
+        with:
+          repository: petrkr/POFOTEST
+          ref: master
+          path: POFOTEST
 
-      - name: Start MAME under -console with FIFOs
+      - name: Install pytest + pofotest (venv)
         run: |
-          mkdir -p /tmp/fifodir
-          mkfifo /tmp/fifodir/mame_in /tmp/fifodir/mame_out
-          cd mame
-          SDL_VIDEODRIVER=dummy ./pofo pofo -ccma ram -exp smartcable -console -video none \
-            < /tmp/fifodir/mame_in > /tmp/fifodir/mame_out 2>&1 &
-          echo "MAME_PID=$!" >> "$GITHUB_ENV"
-          sleep 1
+          python3 -m venv .venv
+          .venv/bin/pip install pytest pytest-html -e POFOTEST
 
-      - name: Start bridge
-        run: |
-          python3 tools/mame_bridge.py &
-          echo "BRIDGE_PID=$!" >> "$GITHUB_ENV"
-
-      - name: Run pytest
+      - name: Run pytest (pofotest starts MAME headless + bridge)
         env:
-          MAME_DIR: /tmp/fifodir
-          POFOSCAB_BRIDGE_URL: http://localhost:9000
-          INITIAL: "1"
-          FORMAT_A: "1"
-          UPLOAD: "1"
-          SERVER: "1"
-          PFTD: "1"
+          MAME: ${{ github.workspace }}/mame/pofo
+          MAME_ROMPATH: ${{ github.workspace }}/mame/roms
+          SDL_VIDEODRIVER: dummy
         run: |
           cd tests
-          python3 -m pytest -v --junitxml=junit.xml \
+          ../.venv/bin/python -m pytest -v --junitxml=junit.xml \
             --html=test-report.html --self-contained-html
 
-      - name: Upload MAME artifacts (screenshots/vram dumps)
+      - name: Upload MAME artifacts (run dirs, logs, screenshots, VRAM)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mame-test-artifacts
-          path: /tmp/fifodir/artifacts
+          path: tests/build/run
           if-no-files-found: ignore
 
       - name: Publish test results
@@ -150,12 +138,6 @@ jobs:
           name: test-report
           path: tests/test-report.html
           if-no-files-found: ignore
-
-      - name: Stop MAME and bridge
-        if: always()
-        run: |
-          kill "$MAME_PID" 2>/dev/null || true
-          kill "$BRIDGE_PID" 2>/dev/null || true
 
       - name: Upload PFTD.COM artifact
         if: github.ref_type == 'tag'
