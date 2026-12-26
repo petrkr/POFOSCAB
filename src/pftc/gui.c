@@ -1,6 +1,6 @@
 #include <conio.h>
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 #include "smartcable.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
@@ -50,7 +50,7 @@ int fetch_netif_state()
     if (received == 0)
         return 1;
 
-    mem_copy(&menu_netif.info, response, sizeof(struct netif_info));
+    tiny_mem_copy(&menu_netif.info, response, sizeof(struct netif_info));
     if (menu_netif.info.type != PFTC_WIFI_CLIENT)
         return 0;
 
@@ -63,14 +63,14 @@ int fetch_netif_state()
         return 0;
 
     ext = (struct netif_wificli_ext *)(response + sizeof(struct netif_info));
-    mem_copy(&wifi->fields, ext, sizeof(struct netif_wificli_ext));
+    tiny_mem_copy(&wifi->fields, ext, sizeof(struct netif_wificli_ext));
     if (wifi->fields.ssid_length > sizeof(wifi->ssid) - 1)
         wifi->fields.ssid_length = sizeof(wifi->ssid) - 1;
     if (wifi_size < sizeof(struct netif_wificli_ext) + ext->ssid_length) {
         wifi->fields.ssid_length = 0xFF; /* sentinel: "invalid" */
         return 0;
     }
-    mem_copy(wifi->ssid, (char *)ext + sizeof(struct netif_wificli_ext),
+    tiny_mem_copy(wifi->ssid, (char *)ext + sizeof(struct netif_wificli_ext),
              wifi->fields.ssid_length);
     wifi->ssid[wifi->fields.ssid_length] = 0;
     return 0;
@@ -105,7 +105,7 @@ static int do_fetch_dashboard()
         if (p + 4 + len > end)
             break;
         gotoxy(p[2], p[1]);
-        con_write(p + 4, len);
+        tiny_con_write(p + 4, len);
         p += 4 + len;
     }
 
@@ -123,7 +123,7 @@ enum nav_state do_handshake()
         return NAV_DASHBOARD;
 
     hello = (struct hello_response *)response;
-    fmt(status_text, "Connected v%u.%u.%u (%x%x%x%x)",
+    tiny_fmt(status_text, "Connected v%u.%u.%u (%x%x%x%x)",
         hello->version_major, hello->version_minor, hello->version_patch,
         hello->build_id[3], hello->build_id[2], hello->build_id[1],
         hello->build_id[0]);
@@ -208,7 +208,7 @@ enum nav_state do_interfaces_list()
     *p++ = 0; /* no title */
     for (i = 0; i < count; i++) {
         interfaces_menu_interface[i] = netifs->entries[i].interface;
-        p = str_copy(p, netif_type_label(netifs->entries[i].type)) + 1;
+        p = tiny_str_copy(p, netif_type_label(netifs->entries[i].type)) + 1;
     }
     *p = 0; /* double zero terminator */
 
@@ -224,14 +224,14 @@ enum nav_state do_interfaces_list()
 void init_interface_settings()
 {
     interface_settings.net.enabled = menu_netif.info.enabled;
-    str_copy(interface_settings.net.ssid,
+    tiny_str_copy(interface_settings.net.ssid,
              netif_has_ssid() ? menu_netif.ext.wificli.ssid : "");
     interface_settings.net.psk[0] = 0;
 
     interface_settings.ip.ip_mode = PFTC_IP_MODE_DHCP;
-    fmt(interface_settings.ip.ip, "%i", menu_netif.info.ipv4);
-    fmt(interface_settings.ip.prefix, "%u", menu_netif.info.netmask_prefix);
-    fmt(interface_settings.ip.gateway, "%i", menu_netif.info.gateway);
+    tiny_fmt(interface_settings.ip.ip, "%i", menu_netif.info.ipv4);
+    tiny_fmt(interface_settings.ip.prefix, "%u", menu_netif.info.netmask_prefix);
+    tiny_fmt(interface_settings.ip.gateway, "%i", menu_netif.info.gateway);
     interface_settings.ip.ipv6_enabled = 0;
 }
 
@@ -242,9 +242,9 @@ char *text;
 {
     unsigned char length;
 
-    length = str_len(text);
+    length = tiny_str_len(text);
     *p++ = length;
-    mem_copy(p, text, length);
+    tiny_mem_copy(p, text, length);
     return p + length;
 }
 
@@ -296,13 +296,13 @@ char *error_text;
 {
     int result;
 
-    str_copy(edit_backup, value);
+    tiny_str_copy(edit_backup, value);
     for (;;) {
         result = pofo_line_edit(SETTINGS_EDIT_TOP_LEFT, title, "", value,
                                 max, width, POFO_EDIT_MODE_CLEAR_ON_ENTRY,
                                 POFO_EDIT_BOX_DOUBLE, edit_exit_keys);
         if (result == 0x001B) {
-            str_copy(value, edit_backup);
+            tiny_str_copy(value, edit_backup);
             return;
         }
         if (validator(value))

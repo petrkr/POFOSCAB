@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 #include "gui_core.h"
 #include "gui.h"
 #include "build_id.h"
@@ -22,13 +22,13 @@ int main()
     status_init();
 
     gotoxy(2, 0);
-    fmt(title, "PFTC v%u.%u.%u (%x%x%x%x)", PFTC_VERSION_MAJOR,
+    tiny_fmt(title, "PFTC v%u.%u.%u (%x%x%x%x)", PFTC_VERSION_MAJOR,
         PFTC_VERSION_MINOR, PFTC_VERSION_PATCH,
         (unsigned int)(PFTC_BUILD_ID >> 24),
         (unsigned int)(PFTC_BUILD_ID >> 16),
         (unsigned int)(PFTC_BUILD_ID >> 8),
         (unsigned int)PFTC_BUILD_ID);
-    con_puts(title);
+    tiny_con_puts(title);
     saved_cursor_mode = pofo_set_cursor_mode(POFO_CURSOR_OFF);
 
     state = do_handshake();

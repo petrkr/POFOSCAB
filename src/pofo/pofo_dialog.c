@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 
 /* Longest title\0text\0\0 segment list a dialog can take. */
 #define POFO_DIALOG_TEXT_MAX 96
@@ -25,15 +25,15 @@ char *text;
     char c;
     unsigned int length;
 
-    length = str_len(text) + 3;
+    length = tiny_str_len(text) + 3;
     if (title != 0)
-        length += str_len(title);
+        length += tiny_str_len(title);
     if (length > POFO_DIALOG_TEXT_MAX)
         return POFO_NO_MEMORY;
 
     p = pofo_dialog_text;
     if (title != 0)
-        p = str_copy(p, title) + 1;
+        p = tiny_str_copy(p, title) + 1;
     do {
         c = *text++;
         *p++ = (c == '\n') ? 0 : c;
@@ -85,8 +85,8 @@ char *title;
 {
     unsigned int title_len, body_len, width;
 
-    title_len = str_len(title);
-    body_len = str_len(text);
+    title_len = tiny_str_len(title);
+    body_len = tiny_str_len(text);
     width = (title_len > body_len ? title_len : body_len) + 4;
 
     return POFO_COORD(POFO_COORD_ROW(top_left) + 3,

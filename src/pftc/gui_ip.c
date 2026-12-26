@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
 #include "gui.h"
@@ -16,16 +16,16 @@ static void build_ip_settings_text()
 {
     char *p;
 
-    p = str_copy(menu_text, "IP settings") + 1;
-    p = fmt(p, "Mode: %s",
+    p = tiny_str_copy(menu_text, "IP settings") + 1;
+    p = tiny_fmt(p, "Mode: %s",
             edit.ip_mode == PFTC_IP_MODE_STATIC ? "Static" : "DHCP") + 1;
     if (edit.ip_mode == PFTC_IP_MODE_STATIC) {
-        p = fmt(p, "IP: %s", edit.ip) + 1;
-        p = fmt(p, "Prefix: %s", edit.prefix) + 1;
-        p = fmt(p, "Gateway: %s", edit.gateway) + 1;
+        p = tiny_fmt(p, "IP: %s", edit.ip) + 1;
+        p = tiny_fmt(p, "Prefix: %s", edit.prefix) + 1;
+        p = tiny_fmt(p, "Gateway: %s", edit.gateway) + 1;
     }
-    p = fmt(p, "IPv6: %s", yesno(edit.ipv6_enabled)) + 1;
-    p = str_copy(p, "Done") + 1;
+    p = tiny_fmt(p, "IPv6: %s", yesno(edit.ipv6_enabled)) + 1;
+    p = tiny_str_copy(p, "Done") + 1;
     *p = 0;
 }
 
@@ -43,7 +43,7 @@ enum nav_state do_ip_settings()
     int last_item;
     int done_item;
 
-    mem_copy(&edit, &interface_settings.ip, sizeof(edit));
+    tiny_mem_copy(&edit, &interface_settings.ip, sizeof(edit));
 
     pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
     last_item = 0;
@@ -62,7 +62,7 @@ enum nav_state do_ip_settings()
 
         if (item == -1 || item == done_item) {
             if (item == done_item)
-                mem_copy(&interface_settings.ip, &edit, sizeof(edit));
+                tiny_mem_copy(&interface_settings.ip, &edit, sizeof(edit));
             pofo_set_cursor_mode(POFO_CURSOR_OFF);
             screen_pop();
             return NAV_INTERFACE_MENU;

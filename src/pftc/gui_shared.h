@@ -30,7 +30,7 @@ extern unsigned char selected_interface;
 
 /* Shared pending SET_NETIF; screen edits commit here only on Done.
    Split per settings screen, so each screen works on a plain copy of
-   its own part (one mem_copy in, one back on Done, ESC just drops it). */
+   its own part (one tiny_mem_copy in, one back on Done, ESC just drops it). */
 struct net_settings {
     unsigned char enabled;
     char ssid[33];

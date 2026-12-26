@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 
 /* Exact INT 60h/AH=01h descriptor offsets. bcc pads structs to even
    offsets, and the ROM's layout has words at odd ones (HIT at 11), so
@@ -79,11 +79,11 @@ unsigned int *exit_keys;
 {
     char *p;
 
-    if (str_len(title) + str_len(prompt) + 3 > POFO_EDIT_TITLE_PROMPT_SIZE)
+    if (tiny_str_len(title) + tiny_str_len(prompt) + 3 > POFO_EDIT_TITLE_PROMPT_SIZE)
         return POFO_EDIT_TEXT_TOO_LONG;
 
-    p = str_copy(pofo_edit_title_prompt, title) + 1;
-    p = str_copy(p, prompt) + 1;
+    p = tiny_str_copy(pofo_edit_title_prompt, title) + 1;
+    p = tiny_str_copy(p, prompt) + 1;
     *p = 0;
 
     POFO_EDIT_WORD(POFO_EDIT_TARGET_OFFSET) = (unsigned int)value;

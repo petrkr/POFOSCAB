@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
 #include "gui.h"
@@ -48,8 +48,8 @@ enum nav_state do_interface_menu()
         interface_menu_initialized = 1;
     }
 
-    p = str_copy(menu_text, netif_type_label(menu_netif.info.type)) + 1;
-    mem_copy(p, interface_menu_suffix, sizeof(interface_menu_suffix));
+    p = tiny_str_copy(menu_text, netif_type_label(menu_netif.info.type)) + 1;
+    tiny_mem_copy(p, interface_menu_suffix, sizeof(interface_menu_suffix));
 
     switch (menu_run(menu_text)) {
     case 0: return NAV_DETAIL;
@@ -69,26 +69,26 @@ enum nav_state do_interface_detail()
     struct netif_wificli_state *wifi;
 
     wifi = &menu_netif.ext.wificli;
-    p = str_copy(menu_text, "Interface Detail") + 1;
+    p = tiny_str_copy(menu_text, "Interface Detail") + 1;
 
     if (menu_netif.info.type == PFTC_WIFI_CLIENT) {
         if (wifi->fields.ssid_length == 0xFF)
-            p = str_copy(p, "SSID: invalid");
+            p = tiny_str_copy(p, "SSID: invalid");
         else if (wifi->fields.ssid_length == 0xFE)
-            p = str_copy(p, "SSID: unavailable");
+            p = tiny_str_copy(p, "SSID: unavailable");
         else {
-            p = fmt(p, "SSID: %s", wifi->ssid) + 1;
-            p = fmt(p, "RSSI: %d dBm", wifi->fields.rssi) + 1;
-            p = fmt(p, "Channel: %u", wifi->fields.channel);
+            p = tiny_fmt(p, "SSID: %s", wifi->ssid) + 1;
+            p = tiny_fmt(p, "RSSI: %d dBm", wifi->fields.rssi) + 1;
+            p = tiny_fmt(p, "Channel: %u", wifi->fields.channel);
         }
     } else
-        p = fmt(p, "Interface %x", menu_netif.info.interface);
+        p = tiny_fmt(p, "Interface %x", menu_netif.info.interface);
     p++;
 
-    p = fmt(p, "IP: %i/%u", menu_netif.info.ipv4,
+    p = tiny_fmt(p, "IP: %i/%u", menu_netif.info.ipv4,
             menu_netif.info.netmask_prefix) + 1;
-    p = fmt(p, "GW: %i", menu_netif.info.gateway) + 1;
-    p = fmt(p, "DNS: %i", menu_netif.info.dns) + 1;
+    p = tiny_fmt(p, "GW: %i", menu_netif.info.gateway) + 1;
+    p = tiny_fmt(p, "DNS: %i", menu_netif.info.dns) + 1;
     *p = 0; /* double zero terminator */
 
     menu_run(menu_text);
@@ -114,7 +114,7 @@ char *text;
 {
     unsigned int len;
 
-    len = str_len(text);
+    len = tiny_str_len(text);
     return len == 0 || (len >= 8 && len <= 63);
 }
 
@@ -122,14 +122,14 @@ static void build_network_settings_text()
 {
     char *p;
 
-    p = str_copy(menu_text, "Network settings") + 1;
-    p = fmt(p, "Enabled: %s", yesno(edit.enabled)) + 1;
+    p = tiny_str_copy(menu_text, "Network settings") + 1;
+    p = tiny_fmt(p, "Enabled: %s", yesno(edit.enabled)) + 1;
     if (edit.enabled) {
-        p = str_copy(p, "Scan") + 1;
-        p = fmt(p, "SSID: %s", edit.ssid) + 1;
-        p = fmt(p, "PSK: %s", edit.psk) + 1;
+        p = tiny_str_copy(p, "Scan") + 1;
+        p = tiny_fmt(p, "SSID: %s", edit.ssid) + 1;
+        p = tiny_fmt(p, "PSK: %s", edit.psk) + 1;
     }
-    p = str_copy(p, "Done") + 1;
+    p = tiny_str_copy(p, "Done") + 1;
     *p = 0;
 }
 
@@ -179,7 +179,7 @@ unsigned char *security_out;
         count = WIFISCAN_MENU_MAX_ITEMS;
 
     /* Entries of ssid_len, ssid bytes, rssi, security. */
-    out = str_copy(menu_text, "Scan results") + 1;
+    out = tiny_str_copy(menu_text, "Scan results") + 1;
     p = response + 3;
     for (i = 0; i < count; i++) {
         entries[i] = p;
@@ -190,22 +190,22 @@ unsigned char *security_out;
         security = p[1 + ssid_len + 1];
         bar = signal_bar(rssi);
         if (ssid_len == 0) {
-            mem_copy(out, "<hidden>", 8);
+            tiny_mem_copy(out, "<hidden>", 8);
             cells = 8;
         } else {
             cells = ssid_len;
             if (cells > WIFISCAN_SSID_WIDTH)
                 cells = WIFISCAN_SSID_WIDTH;
-            mem_copy(out, p + 1, cells);
+            tiny_mem_copy(out, p + 1, cells);
         }
         while (cells < WIFISCAN_SSID_WIDTH)
             out[cells++] = ' ';
         out += WIFISCAN_SSID_WIDTH;
         *out++ = ' ';
-        mem_copy(out, security_label(security), WIFISCAN_SECURITY_WIDTH);
+        tiny_mem_copy(out, security_label(security), WIFISCAN_SECURITY_WIDTH);
         out += WIFISCAN_SECURITY_WIDTH;
         *out++ = ' ';
-        mem_copy(out, bar, SIGNAL_BAR_LEVELS);
+        tiny_mem_copy(out, bar, SIGNAL_BAR_LEVELS);
         out += SIGNAL_BAR_LEVELS;
         *out++ = 0;
         p += 1 + ssid_len + 2;
@@ -223,7 +223,7 @@ unsigned char *security_out;
     ssid_len = p[0];
     if (ssid_len > WIFISCAN_SSID_MAX)
         ssid_len = WIFISCAN_SSID_MAX;
-    mem_copy(ssid_out, p + 1, ssid_len);
+    tiny_mem_copy(ssid_out, p + 1, ssid_len);
     ssid_out[ssid_len] = 0;
     *security_out = p[1 + ssid_len + 1];
     return 1;
@@ -242,7 +242,7 @@ enum nav_state do_network_settings()
     int done_item;
     unsigned char scanned_security;
 
-    mem_copy(&edit, &interface_settings.net, sizeof(edit));
+    tiny_mem_copy(&edit, &interface_settings.net, sizeof(edit));
 
     pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
     last_item = 0;
@@ -261,7 +261,7 @@ enum nav_state do_network_settings()
 
         if (item == -1 || item == done_item) {
             if (item == done_item)
-                mem_copy(&interface_settings.net, &edit, sizeof(edit));
+                tiny_mem_copy(&interface_settings.net, &edit, sizeof(edit));
             pofo_set_cursor_mode(POFO_CURSOR_OFF);
             screen_pop();
             return NAV_INTERFACE_MENU;

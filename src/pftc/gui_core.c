@@ -1,5 +1,5 @@
 #include "pofo.h"
-#include "tinylib.h"
+#include "tiny.h"
 #include "smartcable.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
@@ -44,12 +44,12 @@ char *text;
 
     pofo_screen_restore(STATUS_TOP_LEFT, STATUS_BOTTOM_RIGHT, status_screen_buffer);
     gotoxy(2, 7);
-    length = str_len(text);
+    length = tiny_str_len(text);
     if (length > 34)
         length = 34;
-    con_write(status_pad, 1);
-    con_write(text, length);
-    con_write(status_pad, 1);
+    tiny_con_write(status_pad, 1);
+    tiny_con_write(text, length);
+    tiny_con_write(status_pad, 1);
 }
 
 void status_offline()
