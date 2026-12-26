@@ -4,7 +4,7 @@ BUILD_DIR := build
 PFTD_SRC := src/pftd/PFTD.asm
 PFTD_BIN := $(BUILD_DIR)/PFTD.COM
 
-POFO_LIB_SRC := src/pofo/pofo_menu.c
+POFO_LIB_SRC :=
 
 # start.c must stay first: it is the .COM entry point (see the file).
 PFTC_SRC := src/pftc/start.c src/pftc/pftc.c
@@ -21,7 +21,7 @@ POFOLIB ?= ../POFOLIB
 # pofo.mk's rules come first; keep `all` the default goal.
 .DEFAULT_GOAL := all
 # POFOLIB modules PFTC links; the others still come from src/pofo/.
-PFTC_POFO_MODULES := tiny screen box dialog edit
+PFTC_POFO_MODULES := tiny screen box dialog edit menu
 $(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,-Md -O -C-c -C-f,$(PFTC_POFO_MODULES)))
 PFTC_LIBS := $(if $(PFTC_POFO_MODULES),$(LIBPOFO))
 
@@ -34,6 +34,7 @@ BCC_INCLUDES := -Isrc/pofo -Isrc/pftc -I$(POFO_INC)
 # them. libdos.a is built for the plain stack convention, which is why
 # PFTC links nothing from it that takes arguments (see POFOLIB tiny.h).
 BCC_CODEGEN := -C-c -C-f -D__CALLER_SAVES__=1 -D__FIRST_ARG_IN_AX__=1
+# -ansi: adjacent string literal concatenation (POFO_MENU_* macros).
 # -x: no libdos crt0, src/pftc/start.c is the startup instead.
 BCC_LINK := -x
 
@@ -62,7 +63,7 @@ $(PFTD_BIN): $(PFTD_SRC) $(PFTD_INC) | $(BUILD_DIR)
 	$(NASM) -f bin -i src/pftd/ -o $@ $<
 
 $(PFTC_BIN): $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(PFTC_LIBS) | $(BUILD_DIR)
-	$(BCC) -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
+	$(BCC) -ansi -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
 
 # MAME test card for tests/pftc (A: image + .id with PFTC.COM). Included
 # after `all`, so it stays the default goal.

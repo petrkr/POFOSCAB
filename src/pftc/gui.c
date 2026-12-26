@@ -1,6 +1,7 @@
 #include <conio.h>
 #include "pofo_screen.h"
 #include "pofo_dialog.h"
+#include "pofo_menu.h"
 #include "pofo_edit.h"
 #include "tiny.h"
 #include "smartcable.h"
@@ -27,7 +28,11 @@ unsigned char selected_interface;
 
 struct netif_settings interface_settings;
 
-static char root_menu_text[] = "PFTC\0Interfaces\0Reconnect\0Info\0Exit\0\0";
+static char root_menu_text[] = POFO_MENU_TITLE("PFTC")
+    POFO_MENU_ITEM("Interfaces")
+    POFO_MENU_ITEM("Reconnect")
+    POFO_MENU_ITEM("Info")
+    POFO_MENU_ITEM("Exit");
 static unsigned char interfaces_menu_interface[INTERFACES_MENU_MAX_ITEMS];
 static char edit_backup[65];
 

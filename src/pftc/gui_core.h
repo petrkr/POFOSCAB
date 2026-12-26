@@ -11,7 +11,6 @@
    it once the menu closes. */
 #define MENU_TOP_LEFT POFO_COORD(1, 2)
 #define MENU_HEIGHT_LIMIT 7
-#define MENU_TYPE_DEPTH ((MENU_HEIGHT_LIMIT << 3) | POFO_BOX_DOUBLE)
 
 /* Shared title/items build buffer for whichever menu is being shown -
    every screen rebuilds its text right before showing it, so nothing

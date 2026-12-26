@@ -1,4 +1,5 @@
 #include "pofo_screen.h"
+#include "pofo_menu.h"
 #include "tiny.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
@@ -12,8 +13,10 @@
 #define WIFISCAN_SECURITY_WIDTH 8
 #define SIGNAL_BAR_LEVELS 5
 
-static char interface_menu_suffix[] =
-    "Status\0Network settings\0IP settings\0Apply\0\0";
+static char interface_menu_suffix[] = POFO_MENU_ITEM("Status")
+    POFO_MENU_ITEM("Network settings")
+    POFO_MENU_ITEM("IP settings")
+    POFO_MENU_ITEM("Apply");
 
 static char invalid_psk_dialog_text[] = "PSK must be 8-63 chars, or empty.";
 

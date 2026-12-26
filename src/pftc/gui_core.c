@@ -135,7 +135,7 @@ unsigned char selected;
     int result;
 
     result = pofo_menu_show(MENU_TOP_LEFT, text, 0, 0, selected,
-                            MENU_TYPE_DEPTH);
+                            MENU_HEIGHT_LIMIT);
     if (result == -1)
         return -1;
     return POFO_LOW_BYTE(result);
