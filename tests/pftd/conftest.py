@@ -4,17 +4,18 @@ session-wide subprocess; pytest never opens the smart cable itself).
 started."""
 
 import os
-import socket
-import subprocess
 import sys
 
 import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
+import daemon  # noqa: E402
 
 import pftdclient as pc
 
 pytest_plugins = ["pofotest.pytest_plugin"]
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BRIDGE = os.path.join(ROOT, "tools", "mame_bridge.py")
 PFTD_COM = os.path.join(ROOT, "build", "PFTD.COM")
 
@@ -49,16 +50,10 @@ def fts(bridge):
 # -- bridge and PFTD -------------------------------------------------
 
 class Bridge:
-    def __init__(self, port, proc):
+    def __init__(self, port, daemon):
         self.port = port
-        self.proc = proc
+        self.daemon = daemon
         self.url = f"http://127.0.0.1:{port}"
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 @pytest.fixture(scope="session")
@@ -68,22 +63,15 @@ def bridge(fileserver, run_dir, pofo_cfg):
     ``<run_dir>/bridge.log``."""
     if pofo_cfg.exp != "smartcable":
         pytest.skip(pofo_cfg.exp_skip or "session runs without -exp smartcable")
-    port = _free_port()
-    log = open(os.path.join(run_dir, "bridge.log"), "w")
-    proc = subprocess.Popen(
-        [sys.executable, BRIDGE, "--http-port", str(port), "-v"],
-        stdout=log, stderr=subprocess.STDOUT)
-    b = Bridge(port, proc)
+    port = daemon.free_port()
+    d = daemon.start(BRIDGE, ["--http-port", port, "-v"],
+                     os.path.join(run_dir, "bridge.log"))
+    b = Bridge(port, d)
     try:
         pc.wait_for_status(b.url, timeout=30)   # raises if it never answers
         yield b
     finally:
-        proc.terminate()
-        try:
-            proc.wait(5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-        log.close()
+        d.terminate()
 
 
 @pytest.fixture(scope="session")

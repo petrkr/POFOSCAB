@@ -85,7 +85,7 @@ jobs:
           cat > build_id.inc <<EOF
           ; build_id.inc - CI-generated, see this file's committed
           ; version in git for the full explanation. This copy is
-          ; overwritten wholesale by .github/workflows/test.yml, not
+          ; overwritten wholesale by .github/workflows/test-pftd.yml, not
           ; patched - BUILD_ID here is the exact commit's short hash.
 
           BUILD_ID  equ 0x${HASH}
@@ -113,7 +113,7 @@ jobs:
           MAME_ROMPATH: ${{ github.workspace }}/mame/roms
           SDL_VIDEODRIVER: dummy
         run: |
-          cd tests
+          cd tests/pftd
           ../.venv/bin/python -m pytest -v --junitxml=junit.xml \
             --html=test-report.html --self-contained-html
 
@@ -121,27 +121,27 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mame-test-artifacts
-          path: tests/build/run
+          name: pftd-mame-test-artifacts
+          path: tests/pftd/build/run
           if-no-files-found: ignore
 
       - name: Publish test results
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: always()
         with:
-          files: tests/junit.xml
+          files: tests/pftd/junit.xml
 
       - name: Upload pytest HTML report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report
-          path: tests/test-report.html
+          name: pftd-test-report
+          path: tests/pftd/test-report.html
           if-no-files-found: ignore
 
       - name: Upload PFTD.COM artifact
         if: github.ref_type == 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: PFTD-COM
+          name: pftd-COM
           path: build/PFTD.COM
