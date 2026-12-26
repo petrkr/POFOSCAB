@@ -1,4 +1,4 @@
-.PHONY: all pftd pftc upload-pftd upload-pftc clean
+.PHONY: all pftd pftc pftc-card upload-pftd upload-pftc clean
 
 BUILD_DIR := build
 PFTD_SRC := src/pftd/PFTD.asm
@@ -14,6 +14,16 @@ PFTC_BIN := $(BUILD_DIR)/PFTC.COM
 
 NASM ?= nasm
 BCC ?= bcc
+
+# POFOLIB checkout (pofo.mk). Optional: PFTD builds without it.
+POFOLIB ?= ../POFOLIB
+-include $(POFOLIB)/pofo.mk
+# pofo.mk's rules come first; keep `all` the default goal.
+.DEFAULT_GOAL := all
+# POFOLIB modules PFTC links; the others still come from src/pofo/.
+PFTC_POFO_MODULES :=
+$(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,-Md -O -C-c -C-f,$(PFTC_POFO_MODULES)))
+PFTC_LIBS := $(if $(PFTC_POFO_MODULES),$(LIBPOFO))
 
 BCC_INCLUDES := -Isrc/pofo -Isrc/pftc
 # Smaller calling convention for the whole PFTC build: -C-c = caller
@@ -51,8 +61,17 @@ PFTD_INC := $(wildcard src/pftd/*.inc)
 $(PFTD_BIN): $(PFTD_SRC) $(PFTD_INC) | $(BUILD_DIR)
 	$(NASM) -f bin -i src/pftd/ -o $@ $<
 
-$(PFTC_BIN): $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) | $(BUILD_DIR)
-	$(BCC) -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(PFTC_SRC) $(PFTC_SUPPORT_SRC)
+$(PFTC_BIN): $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(PFTC_LIBS) | $(BUILD_DIR)
+	$(BCC) -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
+
+# MAME test card for tests/pftc (A: image + .id with PFTC.COM). Included
+# after `all`, so it stays the default goal.
+POFOTEST ?= ../POFOTEST
+# Optional: only the pftc-card target needs it.
+-include $(POFOTEST)/pofotest.mk
+$(eval $(call pofotest_card,build/pftc_card,$(PFTC_BIN)))
+
+pftc-card: build/pftc_card
 
 # Assumes the bridge (or ESP smart-cable client) is already running at
 # HOST:PORT and the Portfolio is sitting in File Transfer Server mode.

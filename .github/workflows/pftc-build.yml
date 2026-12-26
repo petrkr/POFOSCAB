@@ -28,8 +28,15 @@ jobs:
           #endif
           EOF
 
+      - name: Checkout POFOLIB
+        uses: actions/checkout@v4
+        with:
+          repository: petrkr/POFOLIB
+          ref: master
+          path: POFOLIB
+
       - name: Build PFTC.COM
-        run: make pftc
+        run: make POFOLIB=POFOLIB pftc
 
       - name: Determine build identifier
         id: ident
