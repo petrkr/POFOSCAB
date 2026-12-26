@@ -179,12 +179,11 @@ class Pftc:
 
 
 @pytest.fixture
-def pftc_app(mame, pftc_mock, artifacts):
+def pftc_app(mame, pftc_mock):
     """Not yet started :class:`Pftc`; DOS prompt is restored afterwards."""
     mame.screen.wait_prompt()
     p = Pftc(mame, pftc_mock, pftc_mock.mark())
     yield p
-    artifacts.screenshot()
     p.exit_to_prompt()
 
 
