@@ -19,18 +19,16 @@ POFOLIB ?= ../POFOLIB
 .DEFAULT_GOAL := all
 # POFOLIB modules PFTC links.
 PFTC_POFO_MODULES := tiny screen box dialog edit menu smartcable
-$(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,-Md -O -C-c -C-f,$(PFTC_POFO_MODULES)))
-PFTC_LIBS := $(if $(PFTC_POFO_MODULES),$(LIBPOFO))
+# bcc flags shared by PFTC and its POFOLIB build (-C-c/-C-f must match).
+# -C-c = caller saves registers, -C-f = first argument in AX; pofo_cflags
+# adds the matching __CALLER_SAVES__/__FIRST_ARG_IN_AX__ macros the
+# hand-written #asm keys off (bcc does not define them itself).
+PFTC_FLAGS := -Md -O -C-c -C-f
+$(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,$(PFTC_FLAGS),$(PFTC_POFO_MODULES)))
 
 BCC_INCLUDES := -Isrc/pftc -I$(POFO_INC)
-# Smaller calling convention for the whole PFTC build: -C-c = caller
-# saves registers, -C-f = first argument passed in AX. bcc only hands
-# these to the code generator, not to its separate preprocessor pass,
-# so the matching macros are defined here by hand - the hand-written
-# asm in valid.c picks up its arguments by
-# them. libdos.a is built for the plain stack convention, which is why
-# PFTC links nothing from it that takes arguments (see POFOLIB tiny.h).
-BCC_CODEGEN := -C-c -C-f -D__CALLER_SAVES__=1 -D__FIRST_ARG_IN_AX__=1
+# libdos.a follows the plain stack convention, so PFTC links nothing
+# from it that takes arguments (POFOLIB tiny.h replaces libc).
 # -ansi: adjacent string literal concatenation (POFO_MENU_* macros).
 # -x: no libdos crt0; POFOLIB's pofo_crt0 (linked first) is the startup.
 BCC_LINK := -x
@@ -59,8 +57,8 @@ PFTD_INC := $(wildcard src/pftd/*.inc)
 $(PFTD_BIN): $(PFTD_SRC) $(PFTD_INC) | $(BUILD_DIR)
 	$(NASM) -f bin -i src/pftd/ -o $@ $<
 
-$(PFTC_BIN): $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(PFTC_LIBS) | $(BUILD_DIR)
-	$(BCC) -ansi -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
+$(PFTC_BIN): $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(LIBPOFO) | $(BUILD_DIR)
+	$(BCC) -ansi $(call pofo_cflags,$(PFTC_FLAGS)) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(LIBPOFO)
 
 # MAME test card for tests/pftc (A: image + .id with PFTC.COM). Included
 # after `all`, so it stays the default goal.

@@ -46,8 +46,8 @@ ROM, the int 0x61 firmware, or the wire protocol. WIRETEST.COM (pure
 asm, no BCC C runtime involved) reads the identical response correctly
 byte-for-byte. The ROM and protocol are proven correct — the bug, if
 reproduced only from BCC-compiled C, is in the C/BCC layer
-(smartcable_port_call's #asm block, calling convention, or how the
-caller reads the buffer afterward), never lower. Stop proposing
+(POFOLIB's smartcable asm, calling convention, or how the caller
+reads the buffer afterward), never lower. Stop proposing
 ROM/firmware causes; go find the actual bug in the C code instead.
 
 # Testing `#asm` blocks
