@@ -4,7 +4,7 @@ BUILD_DIR := build
 PFTD_SRC := src/pftd/PFTD.asm
 PFTD_BIN := $(BUILD_DIR)/PFTD.COM
 
-POFO_LIB_SRC := src/pofo/pofo_edit.c src/pofo/pofo_menu.c
+POFO_LIB_SRC := src/pofo/pofo_menu.c
 
 # start.c must stay first: it is the .COM entry point (see the file).
 PFTC_SRC := src/pftc/start.c src/pftc/pftc.c
@@ -21,7 +21,7 @@ POFOLIB ?= ../POFOLIB
 # pofo.mk's rules come first; keep `all` the default goal.
 .DEFAULT_GOAL := all
 # POFOLIB modules PFTC links; the others still come from src/pofo/.
-PFTC_POFO_MODULES := tiny screen box dialog
+PFTC_POFO_MODULES := tiny screen box dialog edit
 $(eval $(call pofo_lib,LIBPOFO,$(BUILD_DIR)/pofolib,-Md -O -C-c -C-f,$(PFTC_POFO_MODULES)))
 PFTC_LIBS := $(if $(PFTC_POFO_MODULES),$(LIBPOFO))
 
