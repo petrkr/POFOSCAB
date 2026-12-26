@@ -4,8 +4,7 @@ BUILD_DIR := build
 PFTD_SRC := src/pftd/PFTD.asm
 PFTD_BIN := $(BUILD_DIR)/PFTD.COM
 
-# start.c must stay first: it is the .COM entry point (see the file).
-PFTC_SRC := src/pftc/start.c src/pftc/pftc.c
+PFTC_SRC := src/pftc/pftc.c
 PFTC_SUPPORT_SRC := src/pftc/pftc_proto.c src/pftc/gui_core.c src/pftc/valid.c src/pftc/gui.c src/pftc/gui_iface.c src/pftc/gui_ip.c
 PFTC_HEADERS := src/pftc/pftc_proto.h src/pftc/gui_core.h src/pftc/gui.h src/pftc/valid.h src/pftc/gui_shared.h src/pftc/version.h src/pftc/build_id.h
 PFTC_BIN := $(BUILD_DIR)/PFTC.COM
@@ -33,7 +32,7 @@ BCC_INCLUDES := -Isrc/pftc -I$(POFO_INC)
 # PFTC links nothing from it that takes arguments (see POFOLIB tiny.h).
 BCC_CODEGEN := -C-c -C-f -D__CALLER_SAVES__=1 -D__FIRST_ARG_IN_AX__=1
 # -ansi: adjacent string literal concatenation (POFO_MENU_* macros).
-# -x: no libdos crt0, src/pftc/start.c is the startup instead.
+# -x: no libdos crt0; POFOLIB's pofo_crt0 (linked first) is the startup.
 BCC_LINK := -x
 
 # Bridge (or ESP smart-cable client) HTTP endpoint. Override HOST for a
@@ -60,8 +59,8 @@ PFTD_INC := $(wildcard src/pftd/*.inc)
 $(PFTD_BIN): $(PFTD_SRC) $(PFTD_INC) | $(BUILD_DIR)
 	$(NASM) -f bin -i src/pftd/ -o $@ $<
 
-$(PFTC_BIN): $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(PFTC_LIBS) | $(BUILD_DIR)
-	$(BCC) -ansi -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
+$(PFTC_BIN): $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_HEADERS) $(PFTC_LIBS) | $(BUILD_DIR)
+	$(BCC) -ansi -Md -O $(BCC_CODEGEN) $(BCC_LINK) $(BCC_INCLUDES) -o $@ $(LIBPOFO_CRT0) $(PFTC_SRC) $(PFTC_SUPPORT_SRC) $(PFTC_LIBS)
 
 # MAME test card for tests/pftc (A: image + .id with PFTC.COM). Included
 # after `all`, so it stays the default goal.
