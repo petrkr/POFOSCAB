@@ -33,6 +33,13 @@ def line(rows, r, c, n):
     return rows[r][c:c + n]
 
 
+def item(label, value):
+    """Needle: a settings menu row with ``label`` and its ``value`` (the
+    ROM draws values right-aligned, right of the item)."""
+    pat = re.compile(r"(^|\s){}\s+{}(\s|$)".format(re.escape(label), re.escape(value)))
+    return lambda rows: any(pat.search(r) for r in rows)
+
+
 # -- start / dashboard --------------------------------------------------------
 
 def test_start(pftc, artifacts):
@@ -140,7 +147,7 @@ def scan_entry(ssid, rssi, security):
 def open_scan(pftc):
     pftc.open_interface_menu()
     pftc.keys.press("down", "enter")        # Network settings
-    pftc.wait("Enabled: Yes")
+    pftc.wait(item("Enabled", "Yes"))
     pftc.keys.press("down", "enter")        # Scan
     return pftc.wait("Scan results", timeout=60)
 
@@ -185,9 +192,9 @@ def test_wifi_scan_select_sets_ssid_psk(pftc, artifacts):
     pftc.wait("PSK")
     pftc.keys.type_text("secret123")
     pftc.keys.press("enter")
-    rows = pftc.wait("SSID: PastaLove")
+    rows = pftc.wait(item("SSID", "PastaLove"))
     artifacts.screenshot()
-    assert rows.has("PSK: secret123")
+    assert item("PSK", "secret123")(rows)
     pftc.keys.press("down", "enter")           # Done
     pftc.wait("Apply")
     pftc.keys.press("down", "down", "down", "enter")
@@ -197,30 +204,55 @@ def test_wifi_scan_select_sets_ssid_psk(pftc, artifacts):
     assert "ip_mode=0" in line and "ip=(0, 0, 0, 0)" in line
 
 
+def test_long_ssid_fits_screen(pftc, artifacts):
+    """A 32-char SSID does not fit the 40x8 menu box: the shown value is
+    cut with '~' (the ROM does not clip; an over-wide box would wrap and
+    garble the screen), while SET_NETIF still gets the full SSID."""
+    ssid = "abcdefghijklmnopqrstuvwxyz012345"
+    pftc.open_interface_menu()
+    pftc.keys.press("down", "enter")           # Network settings
+    pftc.wait(item("Enabled", "Yes"))
+    pftc.keys.press("down", "down", "enter")   # SSID editor
+    pftc.wait("SSID", 10)
+    pftc.keys.type_text(ssid)
+    pftc.keys.press("enter")
+    rows = pftc.wait("~")
+    artifacts.screenshot()
+    m = re.search(r"SSID\s+([a-z0-9]+)~", "\n".join(rows))
+    assert m and ssid.startswith(m.group(1)), rows
+    assert rows[0].strip() == expected_title()   # nothing wrapped onto row 0
+    assert rows.has("Done")
+    pftc.keys.press("down", "down", "enter")   # Done
+    pftc.wait("Apply")
+    pftc.keys.press("down", "down", "down", "enter")
+    pftc.screen.wait("Applied.")
+    assert f"ssid='{ssid}'" in pftc.wait_log(r"PFTC SET_NETIF")
+
+
 # -- SET_NETIF --------------------------------------------------------------
 
 def open_ip_settings(pftc):
     pftc.open_interface_menu()
     pftc.keys.press("down", "down", "enter")
-    return pftc.wait("Mode: DHCP")
+    return pftc.wait(item("Mode", "DHCP"))
 
 
 def test_set_netif_static_ip(pftc, artifacts):
     open_ip_settings(pftc)
     pftc.keys.press("enter")                   # Mode -> Static
-    rows = pftc.wait("Mode: Static")
+    rows = pftc.wait(item("Mode", "Static"))
     artifacts.screenshot()
-    assert rows.has("IP: 192.168.1.42") and rows.has("Prefix: 24")
+    assert item("IP", "192.168.1.42")(rows) and item("Prefix", "24")(rows)
     pftc.keys.press("down", "enter")           # edit IP
     pftc.wait("IP", 10)
     pftc.keys.type_text("10.0.0.5")
     pftc.keys.press("enter")
-    pftc.wait("IP: 10.0.0.5")
+    pftc.wait(item("IP", "10.0.0.5"))
     pftc.keys.press("down", "enter")           # edit Prefix
     pftc.wait("Prefix")
     pftc.keys.type_text("16")
     pftc.keys.press("enter")
-    pftc.wait("Prefix: 16")
+    pftc.wait(item("Prefix", "16"))
     artifacts.screenshot()
     pftc.keys.press("down", "down", "down", "enter")   # Done
     pftc.wait("Apply")
@@ -245,7 +277,7 @@ def test_set_netif_dhcp_defaults(pftc, artifacts):
 def test_invalid_ip_rejected(pftc, artifacts):
     open_ip_settings(pftc)
     pftc.keys.press("enter")
-    pftc.wait("Mode: Static")
+    pftc.wait(item("Mode", "Static"))
     pftc.keys.press("down", "enter")
     pftc.wait("IP", 10)
     pftc.keys.type_text("999.1.1.1")
@@ -255,7 +287,7 @@ def test_invalid_ip_rejected(pftc, artifacts):
     pftc.keys.press("enter")                   # dismiss, editor reopens
     pftc.wait("IP")
     pftc.keys.press("esc")                     # keeps the old value
-    rows = pftc.wait("IP: 192.168.1.42")
+    rows = pftc.wait(item("IP", "192.168.1.42"))
     artifacts.screenshot()
     assert not rows.has("999")
 

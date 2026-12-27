@@ -1,5 +1,6 @@
 #include "pofo_screen.h"
 #include "pofo_dialog.h"
+#include "pofo_menu.h"
 #include "tiny.h"
 #include "pftc_proto.h"
 #include "gui_core.h"
@@ -13,20 +14,32 @@ static char invalid_prefix_dialog_text[] = "Prefix must be 0-32.";
 /* Local copy makes ESC discard all edits from this screen. */
 static struct ip_settings edit;
 
-static void build_ip_settings_text()
+static char ip_settings_static_text[] = POFO_MENU_TITLE("IP settings")
+    POFO_MENU_ITEM("Mode")
+    POFO_MENU_ITEM("IP")
+    POFO_MENU_ITEM("Prefix")
+    POFO_MENU_ITEM("Gateway")
+    POFO_MENU_ITEM("IPv6")
+    POFO_MENU_ITEM("Done");
+static char ip_settings_dhcp_text[] = POFO_MENU_TITLE("IP settings")
+    POFO_MENU_ITEM("Mode")
+    POFO_MENU_ITEM("IPv6")
+    POFO_MENU_ITEM("Done");
+
+/* Values for the items of ip_settings_static/dhcp_text (Done has none). */
+static void build_ip_settings_values()
 {
     char *p;
 
-    p = tiny_str_copy(menu_text, "IP settings") + 1;
-    p = tiny_fmt(p, "Mode: %s",
-            edit.ip_mode == PFTC_IP_MODE_STATIC ? "Static" : "DHCP") + 1;
     if (edit.ip_mode == PFTC_IP_MODE_STATIC) {
-        p = tiny_fmt(p, "IP: %s", edit.ip) + 1;
-        p = tiny_fmt(p, "Prefix: %s", edit.prefix) + 1;
-        p = tiny_fmt(p, "Gateway: %s", edit.gateway) + 1;
+        p = put_value(menu_values, "Static");
+        p = put_value(p, edit.ip);
+        p = put_value(p, edit.prefix);
+        p = put_value(p, edit.gateway);
+    } else {
+        p = put_value(menu_values, "DHCP");
     }
-    p = tiny_fmt(p, "IPv6: %s", yesno(edit.ipv6_enabled)) + 1;
-    p = tiny_str_copy(p, "Done") + 1;
+    p = put_value(p, yesno(edit.ipv6_enabled));
     *p = 0;
 }
 
@@ -56,10 +69,12 @@ enum nav_state do_ip_settings()
             return NAV_INTERFACE_MENU;
         }
 
-        build_ip_settings_text();
+        build_ip_settings_values();
         done_item = edit.ip_mode == PFTC_IP_MODE_STATIC ? 5 : 2;
 
-        item = menu_show(menu_text, last_item);
+        item = menu_show(edit.ip_mode == PFTC_IP_MODE_STATIC
+                             ? ip_settings_static_text : ip_settings_dhcp_text,
+                         menu_values, last_item);
 
         if (item == -1 || item == done_item) {
             if (item == done_item)

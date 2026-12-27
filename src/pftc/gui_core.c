@@ -24,6 +24,10 @@ static unsigned char screen_stack_depth;
 static unsigned char progress_dialog_pushed;
 
 char menu_text[MENU_TEXT_SIZE];
+char menu_values[MENU_VALUES_SIZE];
+unsigned char menu_value_max = MENU_VALUE_UNLIMITED;
+/* Longest value put_value() stored since fit_menu_values() reset it. */
+static unsigned char menu_value_width;
 
 static char progress_dialog_title[] = "";
 static char transport_error_dialog_text[] = "SmartCable error\nTransport failed.";
@@ -128,13 +132,57 @@ void screen_pop()
     pofo_screen_restore(frame->top_left, frame->bottom_right, frame->cells);
 }
 
-int menu_show(text, selected)
+char *put_value(p, value)
+char *p;
+char *value;
+{
+    unsigned int length;
+
+    if (*value == 0)
+        value = " ";
+    length = tiny_str_len(value);
+    if (length > menu_value_width)
+        menu_value_width = length;
+    if (length > menu_value_max) {
+        length = menu_value_max - 1;
+        tiny_mem_copy(p, value, length);
+        p += length;
+        *p++ = '~';
+        *p = 0;
+        return p + 1;
+    }
+    return tiny_str_copy(p, value) + 1;
+}
+
+void fit_menu_values(text, build)
 char *text;
+void (*build)();
+{
+    unsigned int bottom_right;
+    int over;
+
+    menu_value_max = MENU_VALUE_UNLIMITED;
+    menu_value_width = 0;
+    build();
+    pofo_menu_getsize(MENU_TOP_LEFT, text, menu_values, &bottom_right);
+    over = POFO_COORD_COL(bottom_right) -
+           (POFO_COORD_COL(pofo_screen_size()) - 1);
+    if (over > 0) {
+        /* Values are right-aligned: the box widens with the longest. */
+        menu_value_max = menu_value_width - over;
+        build();
+    }
+    menu_value_max = MENU_VALUE_UNLIMITED;
+}
+
+int menu_show(text, values, selected)
+char *text;
+char *values;
 unsigned char selected;
 {
     int result;
 
-    result = pofo_menu_show(MENU_TOP_LEFT, text, 0, 0, selected,
+    result = pofo_menu_show(MENU_TOP_LEFT, text, values, 0, selected,
                             MENU_HEIGHT_LIMIT);
     if (result == -1)
         return -1;
@@ -154,7 +202,7 @@ char *text;
     }
 
     pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
-    result = menu_show(text, 0);
+    result = menu_show(text, 0, 0);
     pofo_set_cursor_mode(POFO_CURSOR_OFF);
     screen_pop();
     return result;

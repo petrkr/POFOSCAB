@@ -19,6 +19,26 @@
    " (WPA/WPA2, -128)", each zero-terminated, plus the final zero. */
 #define MENU_TEXT_SIZE 528
 extern char menu_text[MENU_TEXT_SIZE];
+/* Settings menus' values text (one value per item, drawn right of it by
+   the ROM): longest is Network settings, "Yes" + " " (Scan) + SSID (32)
+   + PSK (64), each zero-terminated, plus the final zero. */
+#define MENU_VALUES_SIZE 112
+extern char menu_values[MENU_VALUES_SIZE];
+/* Appends value as one values-text entry and returns the position past
+   its terminator. An empty value would end the list early, so it is
+   stored as " ". A value longer than menu_value_max is cut to that
+   width, its last char replaced by '~'. */
+char *put_value();
+/* Value width limit for put_value(); MENU_VALUE_UNLIMITED unless a
+   menu sets it to keep its box on screen (see fit_menu_values()). */
+#define MENU_VALUE_UNLIMITED 0xFF
+extern unsigned char menu_value_max;
+/* The ROM does not clip a menu box: in 40x8 mode one wider than the
+   screen wraps and garbles it. Calls build() to fill menu_values, and
+   if text + values would end past the last screen column (logical
+   width from pofo_screen_size(), 40 or 80), calls it again with
+   menu_value_max lowered by the overflow. */
+void fit_menu_values();
 
 void status_init();
 void status_set();
@@ -39,8 +59,9 @@ void progress_dialog_close();
 int screen_push();
 void screen_pop();
 
-/* pofo_menu_show() of text at MENU_TOP_LEFT with the given item
-   preselected. Returns the picked item index, or -1 on ESC. */
+/* pofo_menu_show() of text (and values, 0 = none) at MENU_TOP_LEFT with
+   the given item preselected. Returns the picked item index, or -1 on
+   ESC. */
 int menu_show();
 /* Complete one-shot menu: saves the screen under it, shows a block
    cursor, runs menu_show() with item 0 preselected, hides the cursor

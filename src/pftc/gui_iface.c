@@ -121,18 +121,27 @@ char *text;
     return len == 0 || (len >= 8 && len <= 63);
 }
 
-static void build_network_settings_text()
+static char network_settings_on_text[] = POFO_MENU_TITLE("Network settings")
+    POFO_MENU_ITEM("Enabled")
+    POFO_MENU_ITEM("Scan")
+    POFO_MENU_ITEM("SSID")
+    POFO_MENU_ITEM("PSK")
+    POFO_MENU_ITEM("Done");
+static char network_settings_off_text[] = POFO_MENU_TITLE("Network settings")
+    POFO_MENU_ITEM("Enabled")
+    POFO_MENU_ITEM("Done");
+
+/* Values for the items of network_settings_on/off_text (Done has none). */
+static void build_network_settings_values()
 {
     char *p;
 
-    p = tiny_str_copy(menu_text, "Network settings") + 1;
-    p = tiny_fmt(p, "Enabled: %s", yesno(edit.enabled)) + 1;
+    p = put_value(menu_values, yesno(edit.enabled));
     if (edit.enabled) {
-        p = tiny_str_copy(p, "Scan") + 1;
-        p = tiny_fmt(p, "SSID: %s", edit.ssid) + 1;
-        p = tiny_fmt(p, "PSK: %s", edit.psk) + 1;
+        p = put_value(p, "");
+        p = put_value(p, edit.ssid);
+        p = put_value(p, edit.psk);
     }
-    p = tiny_str_copy(p, "Done") + 1;
     *p = 0;
 }
 
@@ -244,6 +253,7 @@ enum nav_state do_network_settings()
     int last_item;
     int done_item;
     unsigned char scanned_security;
+    char *text;
 
     tiny_mem_copy(&edit, &interface_settings.net, sizeof(edit));
 
@@ -257,10 +267,12 @@ enum nav_state do_network_settings()
             return NAV_INTERFACE_MENU;
         }
 
-        build_network_settings_text();
+        text = edit.enabled ? network_settings_on_text
+                            : network_settings_off_text;
+        fit_menu_values(text, build_network_settings_values);
         done_item = edit.enabled ? 4 : 1;
 
-        item = menu_show(menu_text, last_item);
+        item = menu_show(text, menu_values, last_item);
 
         if (item == -1 || item == done_item) {
             if (item == done_item)
