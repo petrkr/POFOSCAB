@@ -197,8 +197,8 @@ def test_wifi_scan_select_sets_ssid_psk(pftc, artifacts):
     assert item("PSK", "secret123")(rows)
     pftc.keys.press("down", "enter")           # Done
     pftc.wait("Apply")
-    pftc.keys.press("down", "down", "down", "enter")
-    pftc.screen.wait("Applied.")
+    with pftc.screen.expect("Applied.", timeout=5.0):
+        pftc.keys.press("down", "down", "down", "enter")
     line = pftc.wait_log(r"PFTC SET_NETIF")
     assert "ssid='PastaLove'" in line and "psk=*********" in line
     assert "ip_mode=0" in line and "ip=(0, 0, 0, 0)" in line
@@ -224,8 +224,8 @@ def test_long_ssid_fits_screen(pftc, artifacts):
     assert rows.has("Done")
     pftc.keys.press("down", "down", "enter")   # Done
     pftc.wait("Apply")
-    pftc.keys.press("down", "down", "down", "enter")
-    pftc.screen.wait("Applied.")
+    with pftc.screen.expect("Applied.", timeout=5.0):
+        pftc.keys.press("down", "down", "down", "enter")
     assert f"ssid='{ssid}'" in pftc.wait_log(r"PFTC SET_NETIF")
 
 
@@ -256,8 +256,8 @@ def test_set_netif_static_ip(pftc, artifacts):
     artifacts.screenshot()
     pftc.keys.press("down", "down", "down", "enter")   # Done
     pftc.wait("Apply")
-    pftc.keys.press("down", "down", "down", "enter")   # Apply
-    pftc.screen.wait("Applied.")
+    with pftc.screen.expect("Applied.", timeout=5.0):
+        pftc.keys.press("down", "down", "down", "enter")   # Apply
     line = pftc.wait_log(r"PFTC SET_NETIF")
     assert line == ("PFTC SET_NETIF interface=0 type=1 enabled=1 ip_mode=1 "
                     "ip=(10, 0, 0, 5) netmask_prefix=16 gateway=(192, 168, 1, 1) "
@@ -266,8 +266,8 @@ def test_set_netif_static_ip(pftc, artifacts):
 
 def test_set_netif_dhcp_defaults(pftc, artifacts):
     pftc.open_interface_menu()
-    pftc.keys.press("down", "down", "down", "enter")   # Apply, nothing edited
-    pftc.screen.wait("Applied.")
+    with pftc.screen.expect("Applied.", timeout=5.0):
+        pftc.keys.press("down", "down", "down", "enter")   # Apply, nothing edited
     artifacts.screenshot()
     line = pftc.wait_log(r"PFTC SET_NETIF")
     assert ("ip_mode=0 ip=(0, 0, 0, 0) netmask_prefix=0 gateway=(0, 0, 0, 0) "

@@ -51,7 +51,7 @@ def test_draw_ascii_renders_to_vram(pftd, base_url, mame, artifacts):
     for (row, col), text in markers.items():
         r = draw_ascii(base_url, row, col, text)
         assert r[:2].lower() == "20", f"DRAW_ASCII({row},{col}) failed: {r}"
-        mame.settle(0.05)           # LCD rendering can lag the VRAM write
+        mame.screen.wait(text, timeout=2.0)   # text lands in VRAM
         artifacts.screenshot()
         vram = mame.memory.vram()
         artifacts.save_vram(vram)

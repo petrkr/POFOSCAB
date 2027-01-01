@@ -131,14 +131,9 @@ class Pftc:
         return self.stable()
 
     def stable(self):
-        """Rows once two reads 0.2 s apart are identical."""
-        rows = self.screen.read()
-        while True:
-            self.mame.settle(0.2)
-            now = self.screen.read()
-            if now.raw == rows.raw:
-                return now
-            rows = now
+        """Rows once the CPU is idle (drawing finished)."""
+        assert self.mame.wait_idle(), "PFTC busy-polls: wait for the effect"
+        return self.screen.read()
 
     def log(self):
         """Mock log lines since this PFTC started."""
