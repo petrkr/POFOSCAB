@@ -179,10 +179,10 @@ unsigned char *security_out;
     unsigned char *entries[WIFISCAN_MENU_MAX_ITEMS];
 
     wifiscan_request[1] = selected_interface;
-    pofo_set_cursor_mode(POFO_CURSOR_OFF);
+    pofo_screen_cursor(POFO_CURSOR_OFF);
     result = request("Scanning", wifiscan_request, sizeof(wifiscan_request),
                      3, 30);
-    pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
+    pofo_screen_cursor(POFO_CURSOR_BLOCK);
     if (result == 0)
         return 0;
 
@@ -227,7 +227,7 @@ unsigned char *security_out;
     result = menu_run(menu_text);
     /* menu_run() hid the cursor; the settings menu underneath (and an
        edit field right after) still run with the block cursor. */
-    pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
+    pofo_screen_cursor(POFO_CURSOR_BLOCK);
     if (result == -1)
         return 0;
 
@@ -257,7 +257,7 @@ enum nav_state do_network_settings()
 
     tiny_mem_copy(&edit, &interface_settings.net, sizeof(edit));
 
-    pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
+    pofo_screen_cursor(POFO_CURSOR_BLOCK);
     last_item = 0;
 
     for (;;) {
@@ -277,7 +277,7 @@ enum nav_state do_network_settings()
         if (item == -1 || item == done_item) {
             if (item == done_item)
                 tiny_mem_copy(&interface_settings.net, &edit, sizeof(edit));
-            pofo_set_cursor_mode(POFO_CURSOR_OFF);
+            pofo_screen_cursor(POFO_CURSOR_OFF);
             screen_pop();
             return NAV_INTERFACE_MENU;
         }

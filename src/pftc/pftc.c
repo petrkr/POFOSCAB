@@ -30,13 +30,13 @@ int main()
         (unsigned int)(PFTC_BUILD_ID >> 8),
         (unsigned int)PFTC_BUILD_ID);
     tiny_con_puts(title);
-    saved_cursor_mode = pofo_set_cursor_mode(POFO_CURSOR_OFF);
+    saved_cursor_mode = pofo_screen_cursor(POFO_CURSOR_OFF);
 
     state = do_handshake();
     while (state != NAV_EXIT)
         state = nav_handlers[state]();
 
     pofo_clear_screen();
-    pofo_set_cursor_mode(saved_cursor_mode);
+    pofo_screen_cursor(saved_cursor_mode);
     return 0;
 }

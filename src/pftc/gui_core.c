@@ -201,9 +201,9 @@ char *text;
         return -1;
     }
 
-    pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
+    pofo_screen_cursor(POFO_CURSOR_BLOCK);
     result = menu_show(text, 0, 0);
-    pofo_set_cursor_mode(POFO_CURSOR_OFF);
+    pofo_screen_cursor(POFO_CURSOR_OFF);
     screen_pop();
     return result;
 }

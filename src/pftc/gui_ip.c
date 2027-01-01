@@ -59,7 +59,7 @@ enum nav_state do_ip_settings()
 
     tiny_mem_copy(&edit, &interface_settings.ip, sizeof(edit));
 
-    pofo_set_cursor_mode(POFO_CURSOR_BLOCK);
+    pofo_screen_cursor(POFO_CURSOR_BLOCK);
     last_item = 0;
 
     for (;;) {
@@ -79,7 +79,7 @@ enum nav_state do_ip_settings()
         if (item == -1 || item == done_item) {
             if (item == done_item)
                 tiny_mem_copy(&interface_settings.ip, &edit, sizeof(edit));
-            pofo_set_cursor_mode(POFO_CURSOR_OFF);
+            pofo_screen_cursor(POFO_CURSOR_OFF);
             screen_pop();
             return NAV_INTERFACE_MENU;
         }
@@ -123,7 +123,7 @@ enum nav_state do_ip_settings()
 
 enum nav_state do_info_screen()
 {
-    pofo_set_cursor_mode(POFO_CURSOR_OFF);
+    pofo_screen_cursor(POFO_CURSOR_OFF);
     pofo_error_dialog(DIALOG_TOP_LEFT, not_supported_dialog_text);
     return NAV_ROOT_MENU;
 }
